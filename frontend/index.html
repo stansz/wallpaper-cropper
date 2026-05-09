@@ -1,0 +1,505 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Sz's Wallpapers</title>
+  <link href="https://cdn.jsdelivr.net/npm/cropperjs@1.6.2/dist/cropper.min.css" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #0a0a0a;
+      --surface: #141414;
+      --surface-alt: #1a1a1a;
+      --border: #222;
+      --text: #eee;
+      --text-dim: #888;
+      --text-faint: #555;
+      --blue: #3b82f6;
+      --blue-glow: #3b82f640;
+      --green: #22c55e;
+    }
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+    }
+    /* ── Header ── */
+    .header {
+      position: sticky; top: 0; z-index: 50;
+      background: rgba(10,10,10,0.85);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+      padding: 0 1.5rem;
+    }
+    .header-inner {
+      max-width: 1280px; margin: 0 auto;
+      display: flex; align-items: center; justify-content: space-between;
+      height: 52px;
+    }
+    .logo { font-weight: 600; font-size: 1rem; letter-spacing: -0.3px; }
+    .logo span { color: var(--blue); }
+    .badge {
+      background: var(--surface-alt); border: 1px solid var(--border);
+      padding: 0.3rem 0.7rem; border-radius: 20px;
+      font-size: 0.75rem; color: var(--text-dim);
+    }
+
+    /* ── Gallery Grid ── */
+    .gallery-page { max-width: 1280px; margin: 0 auto; padding: 2rem 1.5rem; }
+    .gallery-header {
+      display: flex; align-items: baseline; gap: 1rem;
+      margin-bottom: 1.5rem; flex-wrap: wrap;
+    }
+    .gallery-header h2 { font-size: 1.1rem; font-weight: 500; }
+    .gallery-header .count { color: var(--text-faint); font-size: 0.85rem; }
+    .gallery-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+      gap: 1rem;
+    }
+    .wallpaper-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px; overflow: hidden;
+      cursor: pointer;
+      transition: border-color 0.2s, box-shadow 0.2s, transform 0.15s;
+    }
+    .wallpaper-card:hover {
+      border-color: var(--blue);
+      box-shadow: 0 0 20px var(--blue-glow);
+      transform: translateY(-2px);
+    }
+    .wallpaper-card .card-image {
+      width: 100%; aspect-ratio: 9/16;
+      object-fit: cover; display: block;
+      background: #000;
+    }
+    .wallpaper-card .card-meta {
+      padding: 0.75rem 0.9rem;
+    }
+    .wallpaper-card .card-title {
+      font-size: 0.83rem; font-weight: 500;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .wallpaper-card .card-size {
+      font-size: 0.68rem; color: var(--text-faint); margin-top: 0.15rem;
+    }
+
+    .empty-state {
+      text-align: center; padding: 4rem 1rem; color: var(--text-faint);
+    }
+    .empty-state h3 { font-size: 1.2rem; margin-bottom: 0.5rem; color: var(--text-dim); }
+    .empty-state p { font-size: 0.9rem; }
+    .empty-state code {
+      background: var(--surface-alt); border: 1px solid var(--border);
+      padding: 0.3rem 0.6rem; border-radius: 6px; font-size: 0.85rem;
+    }
+
+    /* ── Cropper Overlay ── */
+    .cropper-overlay {
+      position: fixed; inset: 0; z-index: 100;
+      background: rgba(0,0,0,0.92);
+      display: none; flex-direction: column;
+      backdrop-filter: blur(4px);
+    }
+    .cropper-overlay.active { display: flex; }
+
+    .overlay-header {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 0.75rem 1.5rem;
+      background: rgba(20,20,20,0.7);
+      border-bottom: 1px solid var(--border);
+    }
+    .overlay-title { font-size: 0.9rem; font-weight: 500; }
+    .overlay-close {
+      background: none; border: 1px solid var(--border); color: var(--text-dim);
+      width: 32px; height: 32px; border-radius: 8px; cursor: pointer;
+      font-size: 1.1rem; display: flex; align-items: center; justify-content: center;
+      transition: all 0.15s;
+    }
+    .overlay-close:hover { background: var(--surface-alt); color: #fff; border-color: #555; }
+
+    .overlay-body {
+      flex: 1; display: flex; gap: 0;
+      overflow: hidden; min-height: 0;
+    }
+    .crop-area {
+      flex: 1; display: flex; align-items: center; justify-content: center;
+      padding: 1rem; min-width: 0;
+    }
+    .crop-area img { max-width: 100%; max-height: 65vh; display: block; }
+
+    .crop-sidebar {
+      width: 320px; flex-shrink: 0;
+      background: var(--surface);
+      border-left: 1px solid var(--border);
+      padding: 1.2rem;
+      overflow-y: auto; display: flex; flex-direction: column; gap: 1rem;
+    }
+    .crop-sidebar label {
+      font-size: 0.72rem; color: var(--text-faint);
+      text-transform: uppercase; letter-spacing: 0.5px;
+      display: block; margin-bottom: 0.4rem;
+    }
+    .preset-btns { display: flex; gap: 0.35rem; flex-wrap: wrap; }
+    .preset-btn {
+      background: var(--surface-alt); border: 1px solid var(--border);
+      color: var(--text-dim); padding: 0.45rem 0.7rem;
+      border-radius: 8px; cursor: pointer; font-size: 0.73rem;
+      transition: all 0.15s; white-space: nowrap;
+    }
+    .preset-btn:hover { border-color: #555; color: #ccc; }
+    .preset-btn.active { background: var(--blue); border-color: var(--blue); color: #fff; }
+
+    .res-btns {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 0.35rem;
+      max-height: 180px; overflow-y: auto;
+    }
+    .res-btn {
+      background: var(--surface-alt); border: 1px solid rgba(47,46,229,0.25);
+      color: #aab; padding: 0.45rem 0.5rem; border-radius: 8px;
+      cursor: pointer; font-size: 0.68rem; font-family: monospace;
+      text-align: center; transition: all 0.15s;
+    }
+    .res-btn:hover { background: #1e1e3a; }
+    .res-btn.active { background: var(--blue); border-color: var(--blue); color: #fff; }
+
+    .transform-row { display: flex; gap: 0.4rem; }
+    .icon-btn {
+      background: var(--surface-alt); border: 1px solid var(--border); color: #aaa;
+      width: 36px; height: 36px; border-radius: 8px; cursor: pointer;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 0.95rem; transition: all 0.15s;
+    }
+    .icon-btn:hover { background: #222; border-color: #555; }
+
+    .export-btn {
+      width: 100%; padding: 0.8rem; border-radius: 10px; border: none;
+      background: var(--green); color: #fff; font-size: 0.9rem;
+      font-weight: 600; cursor: pointer; transition: all 0.15s;
+    }
+    .export-btn:hover { background: #16a34a; transform: translateY(-1px); }
+
+    .dim { color: var(--text-faint); font-size: 0.75rem; text-align: center; }
+    .loading { text-align: center; padding: 3rem; color: var(--text-faint); }
+    .spinner {
+      display: inline-block; width: 28px; height: 28px;
+      border: 2px solid var(--border);
+      border-top-color: var(--blue);
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+      margin-bottom: 0.5rem;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    @media (max-width: 768px) {
+      .gallery-grid { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
+      .overlay-body { flex-direction: column; }
+      .crop-sidebar { width: 100%; max-height: 40vh; border-left: none; border-top: 1px solid var(--border); }
+      .crop-area img { max-height: 40vh; }
+      .header-inner { padding: 0; }
+    }
+  </style>
+</head>
+<body>
+  <!-- ── Header ── -->
+  <header class="header">
+    <div class="header-inner">
+      <div class="logo">Sz's <span>Wallpapers</span></div>
+      <div class="badge" id="badgeCount">Loading…</div>
+    </div>
+  </header>
+
+  <!-- ── Gallery Page ── -->
+  <main class="gallery-page" id="galleryPage">
+    <div class="gallery-header">
+      <h2>Browse wallpapers</h2>
+      <span class="count" id="galleryCount"></span>
+    </div>
+    <div class="loading" id="galleryLoading">
+      <div class="spinner"></div>
+      <p class="dim">Loading images…</p>
+    </div>
+    <div class="gallery-grid" id="galleryGrid" style="display:none"></div>
+    <div class="empty-state" id="galleryEmpty" style="display:none">
+      <h3>No images yet</h3>
+      <p>Drop your photos into the <code>images/</code> directory, then restart the server.</p>
+    </div>
+  </main>
+
+  <!-- ── Cropper Overlay ── -->
+  <div class="cropper-overlay" id="cropperOverlay">
+    <div class="overlay-header">
+      <div class="overlay-title" id="overlayTitle">Crop wallpaper</div>
+      <button class="overlay-close" id="overlayClose">✕</button>
+    </div>
+    <div class="overlay-body">
+      <div class="crop-area">
+        <img id="cropImage" src="" alt="Crop">
+      </div>
+      <div class="crop-sidebar">
+        <div>
+          <label>Device</label>
+          <div class="preset-btns" id="deviceBtns">
+            <button class="preset-btn active" data-device="phone">Phone</button>
+            <button class="preset-btn" data-device="tablet">Tablet</button>
+            <button class="preset-btn" data-device="desktop">Desktop</button>
+            <button class="preset-btn" data-device="ultrawide">Ultrawide</button>
+          </div>
+        </div>
+        <div>
+          <label>Resolution</label>
+          <div class="res-btns" id="resBtns"></div>
+        </div>
+        <div>
+          <label>Adjust</label>
+          <div class="transform-row">
+            <button class="icon-btn" id="rotateLeft" title="Rotate left">↺</button>
+            <button class="icon-btn" id="rotateRight" title="Rotate right">↻</button>
+            <button class="icon-btn" id="flipH" title="Flip horizontal">⇔</button>
+            <button class="icon-btn" id="flipV" title="Flip vertical">⇕</button>
+            <button class="icon-btn" id="resetCrop" title="Reset crop">⟲</button>
+          </div>
+        </div>
+        <button class="export-btn" id="exportBtn">⬇ Download wallpaper</button>
+        <p class="dim" id="statusText">Drag to adjust the crop.</p>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/cropperjs@1.6.2/dist/cropper.min.js"></script>
+  <script>
+  (() => {
+    // ── Presets ──
+    const PRESETS = {
+      phone: [
+        { label: 'iPhone 15 Pro', w: 1179, h: 2556 },
+        { label: 'iPhone 15 Pro Max', w: 1290, h: 2796 },
+        { label: 'iPhone 14/13', w: 1170, h: 2532 },
+        { label: 'Pixel 9 Pro', w: 1280, h: 2856 },
+        { label: 'Samsung S25', w: 1080, h: 2340 },
+        { label: 'Samsung S25 Ultra', w: 1440, h: 3120 },
+        { label: 'Generic Tall', w: 1080, h: 2400 },
+      ],
+      tablet: [
+        { label: 'iPad Pro 13"', w: 2048, h: 2732 },
+        { label: 'iPad Air 11"', w: 1640, h: 2360 },
+        { label: 'iPad Mini', w: 1488, h: 2266 },
+        { label: 'Tab S9', w: 2560, h: 1600 },
+        { label: 'Surface Pro', w: 2880, h: 1920 },
+      ],
+      desktop: [
+        { label: '1080p Full HD', w: 1920, h: 1080 },
+        { label: '1440p QHD', w: 2560, h: 1440 },
+        { label: '4K UHD', w: 3840, h: 2160 },
+        { label: 'MacBook Air', w: 2560, h: 1664 },
+        { label: 'MacBook Pro 14"', w: 3024, h: 1964 },
+        { label: 'MacBook Pro 16"', w: 3456, h: 2234 },
+        { label: 'iMac 5K', w: 5120, h: 2880 },
+      ],
+      ultrawide: [
+        { label: 'UW 2560×1080', w: 2560, h: 1080 },
+        { label: 'UW 3440×1440', w: 3440, h: 1440 },
+        { label: 'UW 3840×1600', w: 3840, h: 1600 },
+        { label: 'Super UW 5120×1440', w: 5120, h: 1440 },
+      ],
+    };
+
+    // ── State ──
+    let cropper = null;
+    let currentDevice = 'phone';
+    let currentResIndex = 0;
+    let currentImageInfo = null;  // { filename, title, url }
+
+    // ── DOM refs ──
+    const galleryGrid = document.getElementById('galleryGrid');
+    const galleryLoading = document.getElementById('galleryLoading');
+    const galleryEmpty = document.getElementById('galleryEmpty');
+    const galleryCount = document.getElementById('galleryCount');
+    const badgeCount = document.getElementById('badgeCount');
+    const cropperOverlay = document.getElementById('cropperOverlay');
+    const overlayTitle = document.getElementById('overlayTitle');
+    const cropImage = document.getElementById('cropImage');
+    const statusText = document.getElementById('statusText');
+
+    // ── Load gallery ──
+    async function loadGallery() {
+      try {
+        const res = await fetch('/api/images');
+        const data = await res.json();
+        const images = data.images || [];
+
+        galleryLoading.style.display = 'none';
+        badgeCount.textContent = `${data.count} images`;
+
+        if (images.length === 0) {
+          galleryEmpty.style.display = 'block';
+          galleryGrid.style.display = 'none';
+          galleryCount.textContent = '';
+          return;
+        }
+
+        galleryEmpty.style.display = 'none';
+        galleryGrid.style.display = 'grid';
+        galleryCount.textContent = `${data.count} images`;
+
+        galleryGrid.innerHTML = '';
+        images.forEach(img => {
+          const card = document.createElement('div');
+          card.className = 'wallpaper-card';
+          card.innerHTML = `
+            <img class="card-image" src="${img.thumb_url}" alt="${img.title}" loading="lazy">
+            <div class="card-meta">
+              <div class="card-title">${img.title}</div>
+              <div class="card-size">${formatBytes(img.size_bytes)}</div>
+            </div>
+          `;
+          card.addEventListener('click', () => openCropper(img));
+          galleryGrid.appendChild(card);
+        });
+      } catch (err) {
+        galleryLoading.innerHTML = `<p class="dim">Error loading images. Is the server running?</p>`;
+        console.error(err);
+      }
+    }
+
+    function formatBytes(b) {
+      if (!b) return '';
+      if (b > 1e6) return (b / 1e6).toFixed(1) + ' MB';
+      if (b > 1e3) return (b / 1e3).toFixed(0) + ' KB';
+      return b + ' B';
+    }
+
+    // ── Open cropper overlay ──
+    function openCropper(imgInfo) {
+      currentImageInfo = imgInfo;
+      currentDevice = 'phone';
+      currentResIndex = 0;
+
+      overlayTitle.textContent = imgInfo.title;
+      cropImage.src = imgInfo.url;
+      cropperOverlay.classList.add('active');
+      document.body.style.overflow = 'hidden';
+
+      renderDeviceBtns();
+      renderResBtns();
+
+      cropImage.onload = () => {
+        if (cropper) cropper.destroy();
+        cropper = new Cropper(cropImage, {
+          aspectRatio: NaN,
+          viewMode: 1,
+          guides: true,
+          background: false,
+          autoCropArea: 0.95,
+          responsive: true,
+          dragMode: 'move',
+        });
+        applyPreset();
+      };
+    }
+
+    function closeCropper() {
+      if (cropper) cropper.destroy();
+      cropper = null;
+      cropperOverlay.classList.remove('active');
+      document.body.style.overflow = '';
+      currentImageInfo = null;
+    }
+
+    // ── Device buttons ──
+    function renderDeviceBtns() {
+      document.querySelectorAll('#deviceBtns .preset-btn').forEach(b => {
+        b.classList.toggle('active', b.dataset.device === currentDevice);
+      });
+    }
+
+    document.getElementById('deviceBtns').addEventListener('click', (e) => {
+      const btn = e.target.closest('.preset-btn');
+      if (!btn) return;
+      currentDevice = btn.dataset.device;
+      currentResIndex = 0;
+      renderDeviceBtns();
+      renderResBtns();
+      applyPreset();
+    });
+
+    // ── Resolution buttons ──
+    function renderResBtns() {
+      const presets = PRESETS[currentDevice];
+      const container = document.getElementById('resBtns');
+      container.innerHTML = '';
+      presets.forEach((p, i) => {
+        const btn = document.createElement('button');
+        btn.className = 'res-btn' + (i === currentResIndex ? ' active' : '');
+        btn.textContent = p.label;
+        btn.dataset.index = i;
+        container.appendChild(btn);
+      });
+    }
+
+    document.getElementById('resBtns').addEventListener('click', (e) => {
+      const btn = e.target.closest('.res-btn');
+      if (!btn) return;
+      currentResIndex = parseInt(btn.dataset.index);
+      renderResBtns();
+      applyPreset();
+    });
+
+    function applyPreset() {
+      if (!cropper) return;
+      const preset = PRESETS[currentDevice][currentResIndex];
+      if (!preset) return;
+      cropper.setAspectRatio(preset.w / preset.h);
+      statusText.textContent = `Crop: ${preset.label} (${preset.w}×${preset.h})`;
+    }
+
+    // ── Transform buttons ──
+    document.getElementById('rotateLeft').addEventListener('click', () => cropper?.rotate(-90));
+    document.getElementById('rotateRight').addEventListener('click', () => cropper?.rotate(90));
+    document.getElementById('flipH').addEventListener('click', () => {
+      if (cropper) cropper.scaleX(-(cropper.getData().scaleX || 1));
+    });
+    document.getElementById('flipV').addEventListener('click', () => {
+      if (cropper) cropper.scaleY(-(cropper.getData().scaleY || 1));
+    });
+    document.getElementById('resetCrop').addEventListener('click', () => {
+      cropper?.reset();
+      applyPreset();
+    });
+
+    // ── Close overlay ──
+    document.getElementById('overlayClose').addEventListener('click', closeCropper);
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeCropper(); });
+
+    // ── Export ──
+    document.getElementById('exportBtn').addEventListener('click', () => {
+      if (!cropper) return;
+      const preset = PRESETS[currentDevice][currentResIndex];
+      if (!preset) return;
+
+      const canvas = cropper.getCroppedCanvas({
+        width: preset.w, height: preset.h,
+        imageSmoothingEnabled: true, imageSmoothingQuality: 'high',
+      });
+
+      const url = canvas.toDataURL('image/jpeg', 0.95);
+      const baseName = currentImageInfo?.filename?.replace(/\.[^/.]+$/, '') || 'wallpaper';
+      const filename = `${baseName}-${preset.w}x${preset.h}.jpg`;
+
+      const link = document.createElement('a');
+      link.download = filename;
+      link.href = url;
+      link.click();
+
+      statusText.textContent = `✓ Downloaded: ${preset.label} (${preset.w}×${preset.h})`;
+    });
+
+    // ── Init ──
+    loadGallery();
+  })();
+  </script>
+</body>
+</html>
